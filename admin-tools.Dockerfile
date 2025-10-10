@@ -1,20 +1,53 @@
-ARG BASE_ADMIN_TOOLS_IMAGE=temporalio/base-admin-tools:1.12.15
+##### Build base-admin-tools locally #####
+FROM alpine:3.22 AS cqlsh-builder
+
+# These are necessary to install cqlsh
+RUN apk add --update --no-cache \
+    python3-dev \
+    musl-dev \
+    libev-dev \
+    gcc \
+    pipx
+
+RUN pipx install --global cqlsh
+
+FROM alpine:3.22 AS base-admin-tools
+
+RUN apk upgrade --no-cache
+RUN apk add --no-cache \
+    python3 \
+    libev \
+    ca-certificates \
+    tzdata \
+    bash \
+    'curl>=8.14.1-r2' \
+    jq \
+    yq \
+    mysql-client \
+    'postgresql17-client>=17.6-r0' \
+    'expat>=2.7.2-r0' \
+    'sqlite-libs>=3.49.2-r1' \
+    'libssl3>=3.5.4-r0' \
+    'libcrypto3>=3.5.4-r0' \
+    tini
+
+COPY --from=cqlsh-builder /opt/pipx/venvs/cqlsh /opt/pipx/venvs/cqlsh
+RUN ln -s /opt/pipx/venvs/cqlsh/bin/cqlsh /usr/local/bin/cqlsh
+
+# validate cqlsh installation
+RUN cqlsh --version
 
 # This is injected as a context via the bakefile so we don't take it as an ARG
 FROM temporaliotest/server AS server
 
-FROM ${BASE_ADMIN_TOOLS_IMAGE} AS temporal-admin-tools
+##### Temporal admin tools #####
+FROM base-admin-tools as temporal-admin-tools
 ARG TARGETARCH
 
-# Copy admin tool binaries
-COPY ./build/${TARGETARCH}/tctl /usr/local/bin/
-COPY ./build/${TARGETARCH}/tctl-authorization-plugin /usr/local/bin/
-COPY ./build/${TARGETARCH}/temporal /usr/local/bin/
-COPY ./build/${TARGETARCH}/temporal-cassandra-tool /usr/local/bin/
-COPY ./build/${TARGETARCH}/temporal-sql-tool /usr/local/bin/
-COPY ./build/${TARGETARCH}/tdbg /usr/local/bin/
-
-# Copy schema files
+COPY ./build/${TARGETARCH}/temporal /usr/local/bin
+COPY ./build/${TARGETARCH}/temporal-cassandra-tool /usr/local/bin
+COPY ./build/${TARGETARCH}/temporal-sql-tool /usr/local/bin
+COPY ./build/${TARGETARCH}/tdbg /usr/local/bin
 COPY ./temporal/schema /etc/temporal/schema
 
 # Alpine has a /etc/bash/bashrc that sources all files named /etc/bash/*.sh for
