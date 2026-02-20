@@ -1,9 +1,27 @@
 ARG BASE_SERVER_IMAGE=temporalio/base-server:1.15.12
 
+# Rebuild dockerize with current Go to fix stdlib CVEs (CVE-2025-68121 etc.)
+FROM golang:1.25.7-alpine3.22 AS dockerize-builder
+RUN apk add --no-cache git
+ARG DOCKERIZE_VERSION=v0.9.6
+RUN go install github.com/jwilder/dockerize@${DOCKERIZE_VERSION}
+RUN cp $(which dockerize) /usr/local/bin/dockerize
+
 FROM ${BASE_SERVER_IMAGE} AS temporal-server
 ARG TARGETARCH
 ARG TEMPORAL_SHA=unknown
 ARG TCTL_SHA=unknown
+
+# Fix OS-level CVEs by upgrading Alpine packages
+RUN apk upgrade --no-cache && apk add --no-cache --upgrade \
+    'libssl3>=3.5.5-r0' \
+    'libcrypto3>=3.5.5-r0' \
+    'curl>=8.14.1-r2' \
+    'busybox>=1.37.0-r20' \
+    'c-ares>=1.34.6-r0'
+
+# Replace old dockerize (Go 1.24.4) with rebuilt version (Go 1.25.7)
+COPY --from=dockerize-builder /usr/local/bin/dockerize /usr/local/bin/dockerize
 
 WORKDIR /etc/temporal
 

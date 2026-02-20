@@ -6,6 +6,21 @@ FROM temporaliotest/server AS server
 FROM ${BASE_ADMIN_TOOLS_IMAGE} AS temporal-admin-tools
 ARG TARGETARCH
 
+# Fix OS-level CVEs by upgrading Alpine packages
+RUN apk upgrade --no-cache && apk add --no-cache --upgrade \
+    'libssl3>=3.5.5-r0' \
+    'libcrypto3>=3.5.5-r0' \
+    'curl>=8.14.1-r2' \
+    'libcurl>=8.14.1-r2' \
+    'busybox>=1.37.0-r20' \
+    'c-ares>=1.34.6-r0' \
+    'expat>=2.7.4-r0' \
+    'libexpat>=2.7.4-r0' \
+    'jq>=1.8.1-r0' \
+    'libpq>=17.8-r0' \
+    'postgresql17-client>=17.8-r0' \
+    'sqlite-libs>=3.49.2-r1'
+
 # Copy admin tool binaries
 COPY ./build/${TARGETARCH}/tctl /usr/local/bin/
 COPY ./build/${TARGETARCH}/tctl-authorization-plugin /usr/local/bin/
